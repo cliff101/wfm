@@ -72,6 +72,7 @@ static inline void loadStrings_pt() {
     lc_str.msg_confirm_delete_item = L"Tem certeza de que deseja excluir \"%ls\"?";
     lc_str.msg_confirm_delete_multiple_items = L"Tem certeza de que deseja excluir %d itens?";
     lc_str.msg_confirm_exit_app = L"Tem certeza de que deseja sair?";
+    lc_str.msg_cannot_find = L"Não foi possível encontrar \"%ls\". Verifique se o nome foi digitado corretamente e tente novamente.";
 }
 
 #endif

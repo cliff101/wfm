@@ -72,6 +72,7 @@ static inline void loadStrings_en() {
     lc_str.msg_confirm_delete_item = L"Are you sure you want to delete \"%ls\"?";
     lc_str.msg_confirm_delete_multiple_items = L"Are you sure you want to delete %d items?";
     lc_str.msg_confirm_exit_app = L"Are you sure you want to exit?";
+    lc_str.msg_cannot_find = L"Cannot find \"%ls\". Make sure you typed the name correctly, and then try again.";
 }
 
 #endif

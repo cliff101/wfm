@@ -120,7 +120,101 @@ static void updateSearchEdit() {
     }
 }
 
-LRESULT CALLBACK NavbarWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) { 
+static bool resolveAddrPath(wchar_t* currDir, wchar_t* text, wchar_t* fullPath) {
+    wchar_t combined[MAX_PATH] = {0};
+    bool absolute = (text[0] && text[1] == L':') || (text[0] == L'\\' && text[1] == L'\\');
+
+    // a bare drive letter means its root, as in the explorer
+    if (absolute && text[2] == L'\0') _snwprintf_s(combined, MAX_PATH, _TRUNCATE, L"%ls\\", text);
+    else if (absolute || !currDir[0]) wcscpy_s(combined, MAX_PATH, text);
+    else if (text[0] == L'\\') _snwprintf_s(combined, MAX_PATH, _TRUNCATE, L"%lc:%ls", currDir[0], text);
+    else _snwprintf_s(combined, MAX_PATH, _TRUNCATE, L"%ls\\%ls", currDir, text);
+
+    DWORD len = GetFullPathName(combined, MAX_PATH, fullPath, NULL);
+    return len && len < MAX_PATH && GetFileAttributes(fullPath) != INVALID_FILE_ATTRIBUTES;
+}
+
+static wchar_t* splitCommandLine(wchar_t* commandLine, wchar_t* program) {
+    wchar_t* p = commandLine;
+    int i = 0;
+
+    if (*p == L'"') {
+        p++;
+        while (*p && *p != L'"' && i < MAX_PATH - 1) program[i++] = *p++;
+        if (*p == L'"') p++;
+    }
+    else {
+        while (*p && *p != L' ' && *p != L'\t' && i < MAX_PATH - 1) program[i++] = *p++;
+    }
+    program[i] = L'\0';
+
+    while (*p == L' ' || *p == L'\t') p++;
+    return *p ? p : NULL;
+}
+
+static void runAddrCommand(wchar_t* currDir, wchar_t* commandLine) {
+    static const wchar_t* extensions[] = {L".exe", L".com", L".bat", L".cmd"};
+    wchar_t program[MAX_PATH] = {0};
+    wchar_t found[MAX_PATH] = {0};
+    wchar_t* args = splitCommandLine(commandLine, program);
+
+    // a program in the current folder comes before the system ones
+    if (currDir[0]) {
+        for (int i = 0; i < ARRAYSIZE(extensions) && !found[0]; i++) {
+            SearchPath(currDir, program, extensions[i], MAX_PATH, found, NULL);
+        }
+    }
+
+    SHELLEXECUTEINFO info = {0};
+    info.cbSize = sizeof(SHELLEXECUTEINFO);
+    info.fMask = SEE_MASK_FLAG_NO_UI;
+    info.hwnd = hwndMain;
+    info.lpFile = found[0] ? found : program;
+    info.lpParameters = args;
+    info.lpDirectory = currDir[0] ? currDir : NULL;
+    info.nShow = SW_SHOWNORMAL;
+
+    if (!ShellExecuteEx(&info)) {
+        wchar_t message[MAX_PATH + 160];
+        _snwprintf_s(message, ARRAYSIZE(message), _TRUNCATE, lc_str.msg_cannot_find, program);
+        MessageBox(hwndMain, message, lc_str.alert, MB_OK | MB_ICONERROR);
+    }
+}
+
+// like the Windows explorer, the address takes a folder, a file or a command line run in the current folder
+static void goToAddress(wchar_t* text) {
+    wchar_t currDir[MAX_PATH] = {0};
+    wchar_t expanded[4096] = {0};
+    wchar_t fullPath[MAX_PATH] = {0};
+
+    if (currPathFileNode) getFileNodePath(currPathFileNode, currDir);
+    if (!ExpandEnvironmentStrings(text, expanded, ARRAYSIZE(expanded))) wcscpy_s(expanded, ARRAYSIZE(expanded), text);
+
+    wchar_t* start = expanded;
+    while (*start == L' ' || *start == L'\t') start++;
+    wchar_t* end = start + wcslen(start);
+    while (end > start && (end[-1] == L' ' || end[-1] == L'\t')) *--end = L'\0';
+    if (!*start) return;
+
+    if (resolveAddrPath(currDir, start, fullPath)) {
+        if (GetFileAttributes(fullPath) & FILE_ATTRIBUTE_DIRECTORY) {
+            navigateToPath(fullPath);
+        }
+        else ShellExecute(hwndMain, L"open", fullPath, NULL, currDir[0] ? currDir : NULL, SW_SHOW);
+    }
+    else runAddrCommand(currDir, start);
+}
+
+static void goFromAddrEdit() {
+    int len = GetWindowTextLength(hwndAddrEdit);
+    wchar_t text[len + 1];
+    SendMessage(hwndAddrEdit, WM_GETTEXT, len + 1, (LPARAM)text);
+    setEditMode(false);
+    SetFocus(hwndContentView);
+    goToAddress(text);
+}
+
+LRESULT CALLBACK NavbarWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
         case WM_CTLCOLORSTATIC: {
             HWND hwndControl = (HWND)lParam;
@@ -178,12 +272,7 @@ LRESULT CALLBACK NavbarWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
             }
 
             if (hwndControl == hwndGoButton) {
-                int len = GetWindowTextLength(hwndAddrEdit);
-                wchar_t path[len + 1];
-                SendMessage(hwndAddrEdit, WM_GETTEXT, len + 1, (LPARAM)path);
-                setEditMode(false);
-                navigateToPath(path);
-                SetFocus(hwndContentView);
+                goFromAddrEdit();
             }
             else if (hwndControl == hwndRefreshButton) {
                 navigateRefresh();
@@ -239,6 +328,23 @@ LRESULT CALLBACK AddrEditWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
         }
         case WM_SIZE: {
             resizeAddrButtons();
+            break;
+        }
+        case WM_KEYDOWN: {
+            if (isEditMode && wParam == VK_RETURN) {
+                goFromAddrEdit();
+                return 0;
+            }
+            if (isEditMode && wParam == VK_ESCAPE) {
+                setEditMode(false);
+                SetFocus(hwndContentView);
+                return 0;
+            }
+            break;
+        }
+        case WM_CHAR: {
+            // Enter and Escape are handled on key down, the edit control would only beep
+            if (wParam == L'\r' || wParam == 27) return 0;
             break;
         }
     }

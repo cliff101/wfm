@@ -72,6 +72,7 @@ static inline void loadStrings_ru() {
     lc_str.msg_confirm_delete_item = L"Вы уверены, что хотите удалить \"%ls\"?";
     lc_str.msg_confirm_delete_multiple_items = L"Вы уверены, что хотите удалить %d элементов?";
     lc_str.msg_confirm_exit_app = L"Вы уверены, что хотите выйти?";
+    lc_str.msg_cannot_find = L"Не удается найти \"%ls\". Проверьте, правильно ли указано имя, и повторите попытку.";
 }
 
 #endif

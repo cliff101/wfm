@@ -122,6 +122,7 @@ struct LC_STR {
     wchar_t* msg_confirm_delete_item;
     wchar_t* msg_confirm_delete_multiple_items;
     wchar_t* msg_confirm_exit_app;
+    wchar_t* msg_cannot_find;
 };
 
 extern struct LC_STR lc_str;
