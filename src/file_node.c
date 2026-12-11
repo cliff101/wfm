@@ -252,6 +252,11 @@ int getFileNodePath(struct FileNode* node, wchar_t* path) {
         }
         
         if (filename && filename[0] != '\0') {
+            // folders of Linux drives can be deeper than a Windows path holds: such a node has no path (and no children)
+            if (wcslen(filename) + 1 + wcslen(path) + 2 >= MAX_PATH) {
+                path[0] = L'\0';
+                return 0;
+            }
             if (count > 0) {
                 swprintf_s(tmp, MAX_PATH, L"%ls\\%ls", filename, path);
                 wcscpy_s(path, MAX_PATH, tmp);

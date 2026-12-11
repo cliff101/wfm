@@ -14,6 +14,7 @@ void clearContentView();
 void refreshContentView();
 void setViewStyle(enum ViewStyle newViewStyle);
 void searchFor(wchar_t* keyword);
+void stopSearch();
 
 void onMenuItemUpClick();
 void onMenuItemOpenClick();

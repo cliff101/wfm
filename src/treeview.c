@@ -31,7 +31,7 @@ static void updateTreeItemsDeep(HTREEITEM parentItem, struct FileNode* parentNod
         
         struct FileNode* node = parentNode->children;
         do {
-            swprintf_s(path, MAX_PATH, L"%ls%ls", parentPath, node->name);
+            _snwprintf_s(path, MAX_PATH, _TRUNCATE, L"%ls%ls", parentPath, node->name);
             
             struct FileInfo fi = {0};
             getFileInfo(path, node->type, false, &fi);

@@ -194,6 +194,7 @@ void navigateUp() {
 }
 
 void navigateRefresh() {
+    stopSearch();
     if (currPathFileNode) {
         buildChildNodes(currPathFileNode, false);
         SetWindowText(hwndMain, currPathFileNode->name);    

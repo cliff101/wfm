@@ -122,7 +122,8 @@ static void freeMenuItems() {
     numMenuItems = 0;    
 }
 
-void clearContentView() {    
+void clearContentView() {
+    stopSearch();
     ListView_SetItemCountEx(hwndContentView, 0, 0);
     ListView_DeleteColumn(hwndContentView, COLUMN_PATH_IDX);    
     
@@ -497,36 +498,55 @@ LRESULT contentViewNotify(NMHDR* nmhdr) {
 static DWORD WINAPI searchTask(void* param) {
     struct SearchData* searchData = (struct SearchData*)param;
     
-    const int maxStackSize = 50;
-    struct FileNode* stack[maxStackSize];
+    int stackCapacity = 64;
+    struct FileNode** stack = malloc(stackCapacity * sizeof(struct FileNode*));
     int stackSize = 0;
     stack[stackSize++] = currPathFileNode->children;
     
     wchar_t keyword[64] = {0};
     wchar_t name[64] = {0};
     
-    strToLower(searchData->keyword, keyword);
+    strToLower(searchData->keyword, keyword, ARRAYSIZE(keyword));
     
     while (stackSize > 0 && numItems < 10000 && searchData->active) {
         struct FileNode* node = stack[--stackSize];
         while (node && searchData->active) {
-            strToLower(node->name, name);
+            strToLower(node->name, name, ARRAYSIZE(name));
             if (wcsstr(name, keyword)) {
                 SendMessage(hwndContentView, MSG_ADD_ITEM, 0, (LPARAM)node);
             }
             
             if (numItems >= 10000) break;
             
-            if (node->type == TYPE_DIR && stackSize < maxStackSize) {
+            if (node->type == TYPE_DIR) {
                 buildChildNodes(node, false);
-                if (node->children) stack[stackSize++] = node->children;
+                if (node->children) {
+                    if (stackSize == stackCapacity) {
+                        stackCapacity *= 2;
+                        stack = realloc(stack, stackCapacity * sizeof(struct FileNode*));
+                    }
+                    stack[stackSize++] = node->children;
+                }
             }
-            node = node->sibling;       
+            node = node->sibling;
         }
     }
-    
+    free(stack);
+
     SendMessage(hwndContentView, MSG_SEARCH_DONE, 0, 0);
     return 0;
+}
+
+// the search walks the nodes of the current path, which navigating frees: wait until it has stopped
+void stopSearch() {
+    if (searchData == NULL) return;
+    searchData->active = false;
+    searchData->canceled = false;
+    while (searchData != NULL) {
+        MSG msg;
+        MsgWaitForMultipleObjects(0, NULL, FALSE, 50, QS_SENDMESSAGE);
+        PeekMessage(&msg, NULL, 0, 0, PM_NOREMOVE | PM_QS_SENDMESSAGE);
+    }
 }
 
 void searchFor(wchar_t* keyword) {

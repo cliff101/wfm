@@ -21,8 +21,8 @@ static inline wchar_t* strReplace(wchar_t *str, const wchar_t *oldval, const wch
     return res;
 }
 
-static inline void strToLower(wchar_t* str, wchar_t* result) {
-    int count = wcslen(str);
+static inline void strToLower(wchar_t* str, wchar_t* result, int size) {
+    int count = min((int)wcslen(str), size - 1);
     for (int i = 0; i < count; i++) result[i] = towlower(str[i]);
     result[count] = L'\0';
 }
